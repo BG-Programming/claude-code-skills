@@ -20,7 +20,7 @@ Claude Code skills I built for my own work and am sharing because they may help 
 
 | Skill | What it does |
 |---|---|
-| [postgres-backup](claude-code/skills/postgres-backup/README.md) | Backs up a PostgreSQL database automatically every day, and restores it into a new database to check that the backup works. (For Linux servers) |
+| [postgres-backup](claude-code/skills/postgres-backup/README.md) | Backs up a PostgreSQL database automatically every day, and restores it into a new database to check that the backup works. (For Linux servers)<br>📖 Related documentation: [Commands for Backing Up and Restoring PostgreSQL](https://bgprogramming.com/setup/manual/postgresql-backup-restore) |
 
 To install, paste this into Claude Code:
 
@@ -53,7 +53,7 @@ If this helped you, here is how you can support the project. It really helps me 
 
 | 스킬 | 하는 일 |
 |---|---|
-| [postgres-backup](claude-code/skills/postgres-backup/README.md) | PostgreSQL 데이터베이스를 매일 자동으로 백업하고, 새 데이터베이스에 복구해 확인합니다. (Linux 서버용) |
+| [postgres-backup](claude-code/skills/postgres-backup/README.md) | PostgreSQL 데이터베이스를 매일 자동으로 백업하고, 새 데이터베이스에 복구해 확인합니다. (Linux 서버용)<br>📖 관련 문서 : [PostgreSQL 백업과 복구에 사용하는 명령](https://bgprogramming.com/setup/manual/postgresql-backup-restore) |
 
 Claude Code 입력창에 붙여 넣으면 설치됩니다.
 

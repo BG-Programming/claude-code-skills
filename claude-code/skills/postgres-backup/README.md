@@ -3,12 +3,14 @@
 **English** · [한국어](#한국어)
 
 > 🌐 Made by **[bgprogramming.com](https://bgprogramming.com)**. Lessons and developer resources are on the website.
+>
+> 📖 Documentation for this skill: **[Commands for Backing Up and Restoring PostgreSQL](https://bgprogramming.com/setup/manual/postgresql-backup-restore)** explains the commands this skill uses, such as `pg_dump`, `pg_restore`, `.pgpass` and cron.
 
 A Claude Code plugin that backs up a PostgreSQL database on a Linux server automatically every day, and restores it into a new database to check that the backup works.
 
 As long as the database server runs Linux, your own computer can be Windows, macOS or Linux. Backups run on the server, and the files are stored there.
 
-The skill's instructions and the scripts' messages are currently written in Korean. You can make requests in English and ask Claude to explain any message.
+Works in English and Korean. You choose the language at the start of setup.
 
 ## Install
 Paste this into Claude Code:
@@ -27,6 +29,7 @@ Claude asks for the following along the way. Having the answers ready makes it q
 
 | Claude asks for | Example |
 |---|---|
+| Language | English or Korean |
 | Where the database is | This computer, or another server |
 | How to connect to the server (if it is another server) | Address, user name, path to the key file |
 | Which database to back up | `shop` (production) |
@@ -84,6 +87,8 @@ The password is stored in plain text in a `.pgpass` file, the standard PostgreSQ
 **Do not share the `~/db-backup/conf` folder or commit it to git.** That would expose the password. Backup files contain your customers' data as is, so treat them the same way.
 
 ## Scripts
+Messages are printed in the language you chose. To change it, set `MSG_LANG` in the settings file in `~/db-backup/conf` to `en` or `ko`. Errors from PostgreSQL itself follow the server's language settings.
+
 - `backup.sh`: Saves the database to a dated file and deletes backup files past the retention period.
 - `restore.sh`: Restores a backup file into a new database with the same encoding and locale as the original. The service account becomes the owner, so your service can connect and use it right away. It never restores into an existing database. When it finishes, it compares the row count of each table with the original as it is now.
 - `pull.sh` (optional, only if your computer runs Linux): Regularly copies backup files from the server to your computer. It does not overwrite files it already has, and it reports a failure if backups on the server seem to have stopped.
@@ -112,10 +117,14 @@ Tested on Ubuntu 24.04 with PostgreSQL 18 and 19. Backing up and pulling files w
 # 한국어
 
 > 🌐 **[bgprogramming.com](https://bgprogramming.com)** 에서 만들었습니다. 강의와 개발 자료를 홈페이지에서 볼 수 있습니다.
+>
+> 📖 이 스킬과 관련된 문서 : **[PostgreSQL 백업과 복구에 사용하는 명령](https://bgprogramming.com/setup/manual/postgresql-backup-restore)** — 스킬이 쓰는 `pg_dump` · `pg_restore` · `.pgpass` · cron 을 설명합니다.
 
 Linux 서버의 PostgreSQL 데이터베이스를 매일 자동으로 백업하고, 새 데이터베이스에 복구해 확인하는 Claude Code 플러그인입니다.
 
 데이터베이스가 있는 서버가 Linux 면, 내 컴퓨터는 윈도우 · 맥 · 리눅스 어느 것이든 됩니다. 백업은 서버에서 돌고, 파일도 서버에 쌓입니다.
+
+한국어와 영어를 지원합니다. 처음 설정할 때 언어를 고릅니다.
 
 ## 설치
 Claude Code 입력창에 붙여 넣습니다.
@@ -134,6 +143,7 @@ Claude 가 진행하면서 아래를 물어봅니다. 미리 알아 두면 빨�
 
 | 물어보는 것 | 예 |
 |---|---|
+| 언어 | 한국어 또는 영어 |
 | 데이터베이스가 있는 곳 | 이 컴퓨터, 또는 다른 서버 |
 | 서버에 접속하는 방법(다른 서버일 때) | 주소, 사용자 이름, 키 파일의 위치 |
 | 백업할 데이터베이스 | `shop` (운영용) |
@@ -191,6 +201,8 @@ scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 **`~/db-backup/conf` 폴더를 공유하거나 git 에 올리지 마세요.** 비밀번호가 그대로 새어 나갑니다. 백업 파일에도 고객 정보가 그대로 들어 있으니 똑같이 다뤄 주세요.
 
 ## 스크립트
+메시지는 처음에 고른 언어로 나옵니다. 바꾸려면 `~/db-backup/conf` 에 있는 설정 파일의 `MSG_LANG` 을 `ko` 나 `en` 으로 고치세요. PostgreSQL 이 직접 내는 오류는 서버의 언어 설정을 따릅니다.
+
 - `backup.sh` : 데이터베이스를 읽어 날짜별 파일로 저장하고, 보관 기간이 지난 백업 파일을 지웁니다.
 - `restore.sh` : 백업 파일을 원본과 같은 인코딩 · 로캘의 새 데이터베이스에 복구합니다. 소유자는 서비스 계정이 되어 서비스가 그대로 접속해 쓸 수 있습니다. 이미 있는 데이터베이스에는 복구하지 않습니다. 끝나면 테이블별 데이터 수를 지금의 원본과 비교해 보여 줍니다.
 - `pull.sh` (선택, 내 컴퓨터가 Linux 일 때만) : 서버의 백업 파일을 정기적으로 내 컴퓨터에 가져와 따로 보관합니다. 이미 가져온 파일은 덮어쓰지 않고, 서버의 백업이 멈춘 것 같으면 실패로 알립니다.
