@@ -1,5 +1,118 @@
 # postgres-backup
 
+**English** · [한국어](#한국어)
+
+> 🌐 Made by **[bgprogramming.com](https://bgprogramming.com)**. Lessons and developer resources are on the website.
+
+A Claude Code plugin that backs up a PostgreSQL database on a Linux server automatically every day, and restores it into a new database to check that the backup works.
+
+As long as the database server runs Linux, your own computer can be Windows, macOS or Linux. Backups run on the server, and the files are stored there.
+
+The skill's instructions and the scripts' messages are currently written in Korean. You can make requests in English and ask Claude to explain any message.
+
+## Install
+Paste this into Claude Code:
+```
+/plugin install bgprogramming --marketplace BG-Programming/claude-code-skills
+```
+
+## Usage
+
+### 1. First-time setup
+Ask Claude Code as below. To call the skill directly, use `/bgprogramming:postgres-backup`.
+```
+Set up automatic daily backups for my database.
+```
+Claude asks for the following along the way. Having the answers ready makes it quicker.
+
+| Claude asks for | Example |
+|---|---|
+| Where the database is | This computer, or another server |
+| How to connect to the server (if it is another server) | Address, user name, path to the key file |
+| Which database to back up | `shop` (production) |
+| How often and when to back up | Every day at 4 a.m., or Sundays and Thursdays at 4 a.m. |
+
+Do not type passwords or the contents of key files into the chat. The password is either copied from the `.env` file on the server or typed by you in a separate terminal.
+
+Creating the restore account needs sudo, so you run one command that Claude gives you in a separate terminal.
+
+At the end of setup, Claude makes one backup, restores it into a new database, and shows whether the row count of each table matches the original.
+
+### 2. Day to day
+| What you want | What to ask |
+|---|---|
+| Check that backups are working | "Check whether my backups are working." |
+| Back up right now | "Back up the database now." |
+| Change the schedule | "Back up only on Sundays and Thursdays." |
+| Download a file | "Download the latest backup file to my computer." |
+
+### 3. When you need your data back
+```
+Restore yesterday's backup into a new database.
+```
+The original is left as it is, and the backup is restored into a new database. After checking the data, change the database name in your service's settings to the new name and restart the server. Your service then uses the restored data.
+**Data that arrived after the backup is not in the backup file.** If the backup runs at 4 a.m. and something goes wrong at 6 p.m., the 14 hours of data in between cannot be recovered from it. Before switching, check whether anything needs to be moved over from the original.
+
+## How it works
+```
+Claude Code on your computer
+   │  connects over SSH once, to install
+   ▼
+Linux server with the database
+   ├─ cron runs backup.sh at the scheduled time
+   ├─ saves a dated file in ~/db-backup/files
+   ├─ deletes files past the retention period
+   └─ restore.sh restores into a new database when needed
+```
+Once installed, the server backs up on its own. Your computer and Claude Code can be turned off.
+
+| Folder on the server | Contents |
+|---|---|
+| `~/db-backup/bin` | Scripts |
+| `~/db-backup/conf` | Settings and the password (`.pgpass`) |
+| `~/db-backup/files` | Backup files and logs |
+
+## Keeping backup files
+Backup files are kept in `~/db-backup/files` on the server and deleted after 14 days (you can change this). The 3 most recent files are always kept, whatever their age.
+**If the server is lost, the backups are lost with it.** Download important files from time to time and keep them somewhere else. The command below is the same on Windows 10 and 11, macOS and Linux.
+```
+scp -i <key file> <user>@<server>:db-backup/files/<file name> .
+```
+
+## How the password is stored
+The password is stored in plain text in a `.pgpass` file, the standard PostgreSQL method. Its permissions are 600, so other regular accounts on the server cannot read it, but programs running under the same account and server administrators can. Encrypting it would not change this: for backups to run unattended, the decryption key would have to be on the same server.
+**Do not share the `~/db-backup/conf` folder or commit it to git.** That would expose the password. Backup files contain your customers' data as is, so treat them the same way.
+
+## Scripts
+- `backup.sh`: Saves the database to a dated file and deletes backup files past the retention period.
+- `restore.sh`: Restores a backup file into a new database with the same encoding and locale as the original. The service account becomes the owner, so your service can connect and use it right away. It never restores into an existing database. When it finishes, it compares the row count of each table with the original as it is now.
+- `pull.sh` (optional, only if your computer runs Linux): Regularly copies backup files from the server to your computer. It does not overwrite files it already has, and it reports a failure if backups on the server seem to have stopped.
+- `set-password.sh`: Saves a password to `~/db-backup/conf/.pgpass` after connecting with it successfully. It takes the password from a password variable or `DATABASE_URL` in `.env`, or you type it in. The password is never shown on screen.
+- `create-restore-user.sh`: Creates a database account used only for restoring. The account can create new databases and make the service account the owner of a restored database. You run it once in a terminal (needs sudo).
+
+## Requirements
+- Database server: Linux, bash, GNU findutils, `flock`, cron
+- Your computer: `ssh` and `scp`, plus a key for the server (Windows 10 and 11 and macOS include both programs)
+- PostgreSQL 15 or later and its client tools (`pg_dump`, `pg_restore`, `psql`)
+- To copy to another server (`COPY_TO`) or use `pull.sh`: `rsync` and an SSH key
+
+Tested on Ubuntu 24.04 with PostgreSQL 18 and 19. Backing up and pulling files were also tested on AWS EC2 (Ubuntu 22.04, PostgreSQL 16). Other distributions and versions have not been tested yet. Managed databases such as AWS RDS, and installing to a server from Windows or macOS, have not been tested yet either. Alpine is not supported in its default state.
+
+## What it does not do
+- It cannot restore to an arbitrary point in time, only to the moment a backup was made. If your data is large, or you cannot afford to lose even a few minutes of it, use continuous WAL archiving ([PostgreSQL documentation](https://www.postgresql.org/docs/current/continuous-archiving.html)) or your cloud provider's automatic backups.
+- The restore account cannot restore databases containing things only a superuser can create: some extensions such as `pg_stat_statements`, `FOR ALL TABLES` publications, and event triggers. Restore those with a superuser account.
+- It backs up the whole database, but not the server's user accounts (roles) or files such as uploaded images.
+- It does not restore access granted to other accounts (GRANT) or settings made with `ALTER DATABASE ... SET`, such as the time zone.
+- It does not encrypt backup files or the stored password. See "How the password is stored" above.
+- It does not send an alert when a backup fails. Failures are only written to the log.
+- It does not delete old files copied to another server, and it does not resend files that failed to copy.
+
+---
+
+# 한국어
+
+> 🌐 **[bgprogramming.com](https://bgprogramming.com)** 에서 만들었습니다. 강의와 개발 자료를 홈페이지에서 볼 수 있습니다.
+
 Linux 서버의 PostgreSQL 데이터베이스를 매일 자동으로 백업하고, 새 데이터베이스에 복구해 확인하는 Claude Code 플러그인입니다.
 
 데이터베이스가 있는 서버가 Linux 면, 내 컴퓨터는 윈도우 · 맥 · 리눅스 어느 것이든 됩니다. 백업은 서버에서 돌고, 파일도 서버에 쌓입니다.
