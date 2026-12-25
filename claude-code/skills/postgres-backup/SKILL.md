@@ -6,7 +6,7 @@ description: Sets up automatic daily backups of a PostgreSQL database on a Linux
 # PostgreSQL backup and restore
 
 The user may not be a developer. Run the commands for them and explain the results in plain words.
-Reply in the user's language. The scripts print their messages in Korean or English, depending on `MSG_LANG` in the settings file (`ko` or `en`; Korean if it is missing). If the user writes in a language other than the script's, translate the messages when you report them. Errors that come from PostgreSQL, ssh or rsync themselves follow the server's own language settings, not `MSG_LANG`.
+Reply in the user's language, or in the language they chose if they were asked to choose one. The scripts print their messages in Korean or English, depending on `MSG_LANG` in the settings file (`ko` or `en`; Korean if it is missing). If the user writes in a language other than the script's, translate the messages when you report them. Errors that come from PostgreSQL, ssh or rsync themselves follow the server's own language settings, not `MSG_LANG`.
 
 ## Rules
 - Never delete or overwrite an existing database. Do not use `DROP`, `TRUNCATE`, `dropdb` or `pg_restore --clean`.
@@ -32,7 +32,7 @@ By default, the job ends with backups accumulating on the server that has the da
 ### Stage 1: Preparation
 1. **Check the environment**: Do this on the server that has the database. Check that `uname -s` says Linux and that `bash`, `pg_dump`, `pg_restore`, `psql`, `flock` and `crontab` exist. Also check that `bash -c 'find --version'` prints `GNU findutils` (in Claude Code's shell, `find` may be replaced by another program, so check through `bash -c`. The scripts do not run with Alpine's default `find`). If the server that has the database is not Linux, say that these scripts do not fit and stop.
    If something is missing, tell the user what needs to be installed and, if they agree, install it the way the distribution does. The cron package and service names are `cron` and `cron` on Debian and Ubuntu, `cronie` and `crond` on RHEL-family distributions, Fedora and Amazon Linux, and `cronie` and `cronie` on Arch.
-2. **Confirm the target and the time**: In a single question, have the user confirm the name of the database to back up, whether it is for development or production, how often to run (daily by default) and at what time. Do not proceed on guessed values.
+2. **Confirm the target and the time**: In a single question, have the user confirm the name of the database to back up, whether it is for development or production, how often to run (daily by default), at what time, and how many days to keep backups (14 by default; suggest longer if backups are not daily). To suggest a database name, read the project's `.env` first, as described in "Rules". Do not proceed on guessed values.
 3. **Install the scripts**: The plugin folder may move when the plugin is updated, so copy the scripts and use the copies. If the same file already exists, show the differences and ask.
    ```bash
    mkdir -p ~/db-backup/bin && mkdir -p -m 700 ~/db-backup/conf
@@ -59,7 +59,7 @@ By default, the job ends with backups accumulating on the server that has the da
    # RESTORE_USER="restore_user"    # account used only for restoring (when DB_USER lacks CREATEDB)
    # COPY_TO="backup@other-server:/backup/shop"    # also copy to another place (rsync)
    ```
-5. **Check the connection**: Run `SHOW server_version` with `PGPASSFILE=~/db-backup/conf/.pgpass psql -w`. If the major version of `pg_dump --version` is lower than the server's, the backup fails, so set `PG_BIN` to the folder of a matching version. This is usually `/usr/lib/postgresql/<version>/bin` on Debian and Ubuntu, and `/usr/pgsql-<version>/bin` on RHEL-family distributions.
+5. **Check the connection**: Run `SHOW server_version` with `PGPASSFILE=~/db-backup/conf/.pgpass psql -w -h <DB_HOST> -p <DB_PORT> -U <DB_USER> -d <DB_NAME>`. If the major version of `pg_dump --version` is lower than the server's, the backup fails, so set `PG_BIN` to the folder of a matching version. This is usually `/usr/lib/postgresql/<version>/bin` on Debian and Ubuntu, and `/usr/pgsql-<version>/bin` on RHEL-family distributions.
    If it says a password is needed, follow "Storing the password" below and check again.
    Once connected, compare `DB_USER` with the table owners to see whether it is the account the service really uses, because `DB_USER` becomes the owner of a restored database. If they differ, ask the user which account is right (some setups use separate accounts for creating tables and for the service's connections).
    ```sql
@@ -80,7 +80,7 @@ By default, the job ends with backups accumulating on the server that has the da
    If the restore did not work, leave the backup file in place and tell the user that the restore could not be verified, and why.
 
 ### Stage 3: Automatic runs
-9. **Scheduled runs**: Add one line to crontab with the frequency and time confirmed in stage 1. cron follows the server's time zone, so check it with `date` and convert the user's local time. For example, if the server is on UTC, 4 a.m. in Korea is `0 19 * * *`. If specific weekdays were chosen, shift them too when the converted time falls on a different day (one day earlier in this example). Look at the existing contents with `crontab -l` first and keep them as they are. If the same line is already there, do not add it. Write full paths.
+9. **Scheduled runs**: Add one line to crontab with the frequency and time confirmed in stage 1. cron follows the server's time zone, so check it with `date` and convert the user's local time. For example, if the server is on UTC, 4 a.m. in Korea is `0 19 * * *`. If specific weekdays were chosen, shift them too when the converted time falls on a different day (one day earlier in this example). If the user's region has daylight saving time and the server's time zone does not (UTC, for example), the backup runs an hour off for part of the year. Setting `TZ` or `CRON_TZ` does not fix this on every distribution, so tell the user which months will be off and by how much, and let them decide whether that is acceptable. Look at the existing contents with `crontab -l` first and keep them as they are. If the same line is already there, do not add it. Write full paths.
    ```
    0 4 * * * /bin/bash /home/user/db-backup/bin/backup.sh /home/user/db-backup/conf/shop.conf >>/home/user/db-backup/cron.log 2>&1
    ```
@@ -174,7 +174,11 @@ bash ~/db-backup/bin/restore.sh ~/db-backup/conf/shop.conf <backup file> [new da
 - Some extensions (`pg_stat_statements` and others), `FOR ALL TABLES` publications and event triggers can only be created by a superuser. `restore.sh` announces them in advance with `WARN`, and the restore fails if the privilege is missing. CREATEDB alone is not enough. Tell the user what the cause is, and let them decide whether to restore with a superuser account as `RESTORE_USER`. Also tell them that the superuser's password would then be saved in `.pgpass`.
 - The owner of the restored database is `DB_USER`. Even if the original had several owners, everything is gathered under `DB_USER`. When restoring as a superuser, the original owners are kept.
 - If the owner line in the restore result says "for checking data only" (Korean: "데이터 확인용"), the service account may not be able to read the tables. Tell the user the reason given on the line below it. If the reason is the missing privilege to switch, run `create-restore-user.sh` again and then restore under a new name.
-- Access granted separately to other accounts (GRANT) and settings made with `ALTER DATABASE ... SET` (the time zone, for example) are not restored. If the original has any, tell the user that they must be set up separately before connecting the service.
+- Access granted separately to other accounts (GRANT) and settings made with `ALTER DATABASE ... SET` (the time zone, for example) are not restored. Check the original as `DB_USER` with the query below (it covers grants on tables). If there are results, tell the user that they must be set up separately before connecting the service.
+  ```sql
+  SELECT 'grant to ' || grantee || ' on ' || count(DISTINCT table_name) || ' table(s)' FROM information_schema.table_privileges WHERE grantor = current_user AND grantee <> current_user GROUP BY grantee
+  UNION ALL SELECT 'setting ' || unnest(setconfig) FROM pg_db_role_setting WHERE setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database());
+  ```
 - To switch the service to the restored database, change the database name in the service's settings and restart the server. Let the user decide on this.
 - Report the `Row counts` line (Korean: `행 수 비교`) at the end as it is. It compares with the original as it is now, so counts can differ by whatever changed after the backup. It means the row counts match, not that the contents were compared. If it says "not done" (Korean: "하지 못함"), do not say that a comparison was made.
 - Databases made for checking, and half-made ones left by a failed restore, take up space. Tell the user their names and let them decide whether to delete them.
@@ -187,7 +191,7 @@ Script output may not be visible to the user. After every backup or restore, cop
 
 When you have set up backups, also report all of the following. If something was not done, say that it was not done.
 - The language chosen for the script messages, and that it can be changed with `MSG_LANG` in the settings file
-- The schedule and time, and that the automatic run has not happened even once yet
+- The schedule and time, whether daylight saving time will shift it, and that the automatic run has not happened even once yet
 - The folder where backup files accumulate, how long they are kept, and whether a restore was verified
 - That if the server is lost the backups are lost with it, so files should be downloaded from time to time and kept elsewhere; and that the files contain customer data, so they should not be kept in a project folder or a shared folder
 - That no alert is sent on failure, so the user should ask you to check whether backups are working from time to time

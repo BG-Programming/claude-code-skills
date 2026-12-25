@@ -1,0 +1,24 @@
+{
+  "name": "bgprogramming",
+  "displayName": "BG Programming",
+  "version": "0.2.1",
+  "description": "Backs up a PostgreSQL database automatically every day and restores it into a new database to verify it. For Linux servers. English and Korean.",
+  "author": {
+    "name": "BG Programming",
+    "url": "https://bgprogramming.com"
+  },
+  "homepage": "https://bgprogramming.com/setup/manual/postgresql-backup-restore",
+  "repository": "https://github.com/BG-Programming/claude-code-skills",
+  "license": "MIT",
+  "keywords": [
+    "postgresql",
+    "backup",
+    "restore",
+    "pg_dump",
+    "cron"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "skills": [
+    "./claude-code/skills/postgres-backup"
+  ]
+}

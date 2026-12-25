@@ -34,6 +34,7 @@ Claude asks for the following along the way. Having the answers ready makes it q
 | How to connect to the server (if it is another server) | Address, user name, path to the key file |
 | Which database to back up | `shop` (production) |
 | How often and when to back up | Every day at 4 a.m., or Sundays and Thursdays at 4 a.m. |
+| How long to keep backups | 14 days |
 
 Do not type passwords or the contents of key files into the chat. The password is either copied from the `.env` file on the server or typed by you in a separate terminal.
 
@@ -86,6 +87,12 @@ scp -i <key file> <user>@<server>:db-backup/files/<file name> .
 The password is stored in plain text in a `.pgpass` file, the standard PostgreSQL method. Its permissions are 600, so other regular accounts on the server cannot read it, but programs running under the same account and server administrators can. Encrypting it would not change this: for backups to run unattended, the decryption key would have to be on the same server.
 **Do not share the `~/db-backup/conf` folder or commit it to git.** That would expose the password. Backup files contain your customers' data as is, so treat them the same way.
 
+## What it accesses
+- **Your database**: `pg_dump` reads the database being backed up. Restores write only to a new database. If you create the restore account, one account is added to the PostgreSQL server.
+- **Your files**: It writes to `~/db-backup` and adds a line to your crontab. With your agreement, it copies the database password from your `.env` into `.pgpass`.
+- **The network**: It connects only to your database, to your server over SSH, and to the place you set in `COPY_TO`. Nothing is sent to BG Programming, and there is no usage tracking.
+- **Claude**: Claude sees the output of the commands it runs, such as database names, table names and row counts. The skill tells Claude not to print passwords or `.env` values.
+
 ## Scripts
 Messages are printed in the language you chose. To change it, set `MSG_LANG` in the settings file in `~/db-backup/conf` to `en` or `ko`. Errors from PostgreSQL itself follow the server's language settings.
 
@@ -104,6 +111,7 @@ Messages are printed in the language you chose. To change it, set `MSG_LANG` in 
 Tested on Ubuntu 24.04 with PostgreSQL 18 and 19. Backing up and pulling files were also tested on AWS EC2 (Ubuntu 22.04, PostgreSQL 16). Other distributions and versions have not been tested yet. Managed databases such as AWS RDS, and installing to a server from Windows or macOS, have not been tested yet either. Alpine is not supported in its default state.
 
 ## What it does not do
+- It does not adjust the backup time for daylight saving time. If the server's time zone has none (UTC, for example), backups run an hour off for part of the year in regions that use it.
 - It cannot restore to an arbitrary point in time, only to the moment a backup was made. If your data is large, or you cannot afford to lose even a few minutes of it, use continuous WAL archiving ([PostgreSQL documentation](https://www.postgresql.org/docs/current/continuous-archiving.html)) or your cloud provider's automatic backups.
 - The restore account cannot restore databases containing things only a superuser can create: some extensions such as `pg_stat_statements`, `FOR ALL TABLES` publications, and event triggers. Restore those with a superuser account.
 - It backs up the whole database, but not the server's user accounts (roles) or files such as uploaded images.
@@ -148,6 +156,7 @@ Claude 가 진행하면서 아래를 물어봅니다. 미리 알아 두면 빨�
 | 서버에 접속하는 방법(다른 서버일 때) | 주소, 사용자 이름, 키 파일의 위치 |
 | 백업할 데이터베이스 | `shop` (운영용) |
 | 백업 주기와 시각 | 매일 새벽 4시, 일 · 목 새벽 4시 |
+| 보관 기간 | 14일 |
 
 비밀번호와 키 파일의 내용은 채팅에 적지 마세요. 비밀번호는 서버의 `.env` 에서 옮기거나, 별도 터미널에서 직접 입력합니다.
 
@@ -200,6 +209,12 @@ scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 비밀번호는 PostgreSQL 의 표준 방식인 `.pgpass` 파일에 평문으로 저장합니다. 권한이 600 이라 서버의 다른 일반 계정은 읽지 못하지만, 같은 계정으로 실행되는 프로그램과 서버 관리자는 읽을 수 있습니다. 새벽에 혼자 실행되려면 푸는 열쇠도 같은 서버에 있어야 해서, 암호화해도 이 점은 달라지지 않습니다.
 **`~/db-backup/conf` 폴더를 공유하거나 git 에 올리지 마세요.** 비밀번호가 그대로 새어 나갑니다. 백업 파일에도 고객 정보가 그대로 들어 있으니 똑같이 다뤄 주세요.
 
+## 접근하는 것
+- **데이터베이스** : `pg_dump` 로 백업할 데이터베이스를 읽습니다. 복구는 새 데이터베이스에만 씁니다. 복구용 계정을 만들면 PostgreSQL 서버에 계정이 하나 늘어납니다.
+- **파일** : `~/db-backup` 에 파일을 만들고 crontab 에 한 줄을 더합니다. 동의하면 `.env` 의 데이터베이스 비밀번호를 `.pgpass` 로 옮겨 적습니다.
+- **네트워크** : 내 데이터베이스, SSH 로 접속하는 내 서버, `COPY_TO` 에 적은 곳에만 접속합니다. BG Programming 으로 보내는 것은 없고, 사용 기록도 모으지 않습니다.
+- **Claude** : Claude 는 실행한 명령의 결과(데이터베이스 이름, 테이블 이름, 행 수 등)를 봅니다. 비밀번호와 `.env` 의 값은 출력하지 않도록 스킬에 적어 두었습니다.
+
 ## 스크립트
 메시지는 처음에 고른 언어로 나옵니다. 바꾸려면 `~/db-backup/conf` 에 있는 설정 파일의 `MSG_LANG` 을 `ko` 나 `en` 으로 고치세요. PostgreSQL 이 직접 내는 오류는 서버의 언어 설정을 따릅니다.
 
@@ -218,6 +233,7 @@ scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 Ubuntu 24.04 에서 PostgreSQL 18 · 19 로 시험했습니다. 백업과 가져오기는 AWS EC2(Ubuntu 22.04 · PostgreSQL 16)에서도 시험했습니다. 다른 배포판과 버전에서는 아직 시험하지 않았습니다. AWS RDS 같은 관리형 데이터베이스와, 윈도우와 맥에서 서버에 설치하는 것도 아직 시험하지 않았습니다. Alpine 은 기본 상태로는 지원하지 않습니다.
 
 ## 하지 않는 일
+- 서머타임에 맞춰 백업 시각을 바꾸지 않습니다. 서버의 시간대에 서머타임이 없으면(UTC 등) 서머타임을 쓰는 지역에서는 일 년 중 일부 기간에 한 시간 어긋납니다.
 - 원하는 시점으로 되돌리지 못합니다. 되돌릴 수 있는 것은 백업을 만든 시점뿐입니다. 데이터가 크거나 몇 분 치도 잃으면 안 되는 서비스라면, WAL 을 계속 보관하는 방식([PostgreSQL 공식 문서](https://www.postgresql.org/docs/current/continuous-archiving.html))이나 클라우드의 자동 백업을 쓰세요.
 - 관리자(superuser)만 만들 수 있는 것이 든 데이터베이스는 복구용 계정으로 복구하지 못합니다. `pg_stat_statements` 같은 일부 확장, `FOR ALL TABLES` publication, 이벤트 트리거입니다. 관리자 계정으로 복구해야 합니다.
 - 데이터베이스 전체를 담지만, 서버의 사용자 계정(role)과 업로드한 이미지 같은 파일은 백업하지 않습니다.

@@ -1,15 +1,13 @@
 {
   "name": "bg-open-source",
-  "owner": { "name": "BG Programming" },
+  "owner": {
+    "name": "BG Programming"
+  },
   "description": "Claude Code plugins by BG Programming",
   "plugins": [
     {
       "name": "bgprogramming",
-      "version": "0.2.0",
-      "license": "MIT",
       "source": "./",
-      "strict": false,
-      "skills": ["./claude-code/skills/postgres-backup"],
       "description": "Backs up a PostgreSQL database automatically every day and restores it into a new database to verify it. For Linux servers. English and Korean. / PostgreSQL 데이터베이스를 매일 자동으로 백업하고, 새 데이터베이스에 복구해 확인합니다."
     }
   ]
