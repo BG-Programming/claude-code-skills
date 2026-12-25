@@ -1,7 +1,7 @@
 {
   "name": "bgprogramming",
   "displayName": "BG Programming",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Backs up a PostgreSQL database automatically every day and restores it into a new database to verify it. For Linux servers. English and Korean.",
   "author": {
     "name": "BG Programming",

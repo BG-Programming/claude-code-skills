@@ -1,6 +1,6 @@
 ---
 name: postgres-backup
-description: Sets up automatic daily backups of a PostgreSQL database on a Linux server, checks the state of existing backups, and restores a backup file into a new database to verify it. Use when the user says things like "set up a database backup", "are my DB backups working?", "restore from a backup", "데이터베이스 백업 설정해 줘", "DB 백업 잘 되고 있어?" or "백업으로 복구해 줘".
+description: Sets up automatic daily backups of a PostgreSQL database on a Linux server, checks the state of existing backups, downloads backup files to the user's computer once or on a schedule, and restores a backup file into a new database to verify it. Use when the user says things like "set up a database backup", "are my DB backups working?", "restore from a backup", "download the backups to my computer", "copy the backups to my computer every day", "데이터베이스 백업 설정해 줘", "DB 백업 잘 되고 있어?", "백업으로 복구해 줘", "백업 파일 내 컴퓨터로 가져와 줘" or "백업 파일 매일 내 컴퓨터로 복사해 줘".
 ---
 
 # PostgreSQL backup and restore
@@ -33,6 +33,7 @@ By default, the job ends with backups accumulating on the server that has the da
 1. **Check the environment**: Do this on the server that has the database. Check that `uname -s` says Linux and that `bash`, `pg_dump`, `pg_restore`, `psql`, `flock` and `crontab` exist. Also check that `bash -c 'find --version'` prints `GNU findutils` (in Claude Code's shell, `find` may be replaced by another program, so check through `bash -c`. The scripts do not run with Alpine's default `find`). If the server that has the database is not Linux, say that these scripts do not fit and stop.
    If something is missing, tell the user what needs to be installed and, if they agree, install it the way the distribution does. The cron package and service names are `cron` and `cron` on Debian and Ubuntu, `cronie` and `crond` on RHEL-family distributions, Fedora and Amazon Linux, and `cronie` and `cronie` on Arch.
 2. **Confirm the target and the time**: In a single question, have the user confirm the name of the database to back up, whether it is for development or production, how often to run (daily by default), at what time, and how many days to keep backups (14 by default; suggest longer if backups are not daily). To suggest a database name, read the project's `.env` first, as described in "Rules". Do not proceed on guessed values.
+   If the database is on another server and the user's computer runs Linux (check `uname -s` on the user's computer), also ask in the same question whether to copy the backup files to this computer regularly. Explain why in one sentence: if the server is lost, the backups on it are lost too. If they say no, tell them they can ask for it later. Do not ask when the database is on this computer, or when the user's computer runs Windows or macOS.
 3. **Install the scripts**: The plugin folder may move when the plugin is updated, so copy the scripts and use the copies. If the same file already exists, show the differences and ask.
    ```bash
    mkdir -p ~/db-backup/bin && mkdir -p -m 700 ~/db-backup/conf
@@ -110,10 +111,16 @@ The user's computer can be Windows or macOS. Backups and scheduled runs all happ
      scp -i <key file> <user>@<server>:db-backup/files/<file name> .
      ```
    - Downloaded files contain real customer data. They should not be kept in a project folder or a shared folder.
+8. **Regular downloads**: If the user said yes to this in stage 1, follow "Regular downloads" below now, after the server's crontab line is confirmed. The setup is finished only when the first download has succeeded. If it does not succeed, the server's backup still works; tell the user that only the copying is not set up, and why.
 
-### Regular downloads (optional, only when the user's computer runs Linux)
-Do this only if the user wants it. `pull.sh` does not run on Windows or macOS, so do not suggest it there; use the `scp` command above instead.
-1. On the user's computer, create `~/db-backup/bin` and `conf` (permissions 700), and copy `pull.sh` from `${CLAUDE_SKILL_DIR}/scripts/` to `bin`. `rsync`, `flock` and `pg_restore` are required. A `pg_restore` older than the server's version may not be able to read the backup files.
+## Downloading backup files to the user's computer
+The user can ask for this at any time after setup. Do not repeat the backup setup. If the SSH address, the key file or the DB name is not known from this conversation or from a settings file in `~/db-backup/conf` on the user's computer, ask. If there are no backups on the server yet, say so and offer to set them up first.
+- **Once** ("download the backups to my computer"): If `PULL_FROM` is already set in a settings file on this computer, run `pull.sh` with it. Otherwise find the latest file on the server and copy it with the `scp` command in "Database on another server". Ask where to save it if the user did not say, and report the full path and size.
+- **On a schedule** ("copy the backups to my computer every day"): Follow "Regular downloads" below.
+
+### Regular downloads (only when the user's computer runs Linux)
+Do this only if the user wants it. `pull.sh` does not run on Windows or macOS. If the user asks for scheduled copies there, say that it is not supported and that you can download files each time they ask.
+1. On the user's computer, create `~/db-backup/bin` and `conf` (permissions 700), and copy `pull.sh` from `${CLAUDE_SKILL_DIR}/scripts/` to `bin`. `rsync`, `flock` and `pg_restore` are required on this computer, and `rsync` on the server too. A `pg_restore` older than the server's version may not be able to read the backup files.
 2. Create `~/db-backup/conf/prod_<DB name>.conf`.
    ```bash
    MSG_LANG="en"   # same language as chosen for the backup
@@ -126,7 +133,12 @@ Do this only if the user wants it. `pull.sh` does not run on Windows or macOS, s
    PULL_MAX_AGE=2       # report a failure if the latest backup is older than this many days; match the backup schedule
    ```
 3. Run `bash ~/db-backup/bin/pull.sh ~/db-backup/conf/prod_shop.conf`. It keeps only files that can be read to the end and does not overwrite files it already has. Files here remain even after they are deleted on the server.
-4. To automate it, add a line to the crontab on the user's computer at a time later than the server's backup. Match the frequency to the server's backup schedule. Files from days when the computer was off are fetched next time, as long as they are still on the server. The SSH key must not have a passphrase.
+   Go on only when it ends without `FAIL` and `[Download result]` shows a file under "Latest backup". "New files: 0" is fine if the files were already downloaded.
+4. Add a line to the crontab on the user's computer at a time later than the server's backup. Confirm the time with the user, and suggest one when the computer is usually on. Look at the existing contents with `crontab -l` first and keep them as they are. If the same line is already there, do not add it.
+   ```
+   0 10 * * * /bin/bash /home/user/db-backup/bin/pull.sh /home/user/db-backup/conf/prod_shop.conf >>/home/user/db-backup/pull-cron.log 2>&1
+   ```
+   After adding the line, confirm it with `crontab -l` and check that the cron service is running on this computer. Match the frequency to the server's backup schedule. Files from days when the computer was off are fetched next time, as long as they are still on the server. The SSH key must not have a passphrase.
 
 ## Storing the password
 `set-password.sh` tries to connect, and saves only a password that worked, to `~/db-backup/conf/.pgpass` in the same folder as the settings file. The password is never shown on screen.

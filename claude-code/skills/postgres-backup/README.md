@@ -35,6 +35,7 @@ Claude asks for the following along the way. Having the answers ready makes it q
 | Which database to back up | `shop` (production) |
 | How often and when to back up | Every day at 4 a.m., or Sundays and Thursdays at 4 a.m. |
 | How long to keep backups | 14 days |
+| Whether to copy backup files to your computer regularly (if the database is on another server and your computer runs Linux) | Yes, every day at 10 a.m. |
 
 Do not type passwords or the contents of key files into the chat. The password is either copied from the `.env` file on the server or typed by you in a separate terminal.
 
@@ -49,6 +50,7 @@ At the end of setup, Claude makes one backup, restores it into a new database, a
 | Back up right now | "Back up the database now." |
 | Change the schedule | "Back up only on Sundays and Thursdays." |
 | Download a file | "Download the latest backup file to my computer." |
+| Copy files to your computer regularly (Linux only) | "Copy the backup files to my computer every day." |
 
 ### 3. When you need your data back
 ```
@@ -82,6 +84,7 @@ Backup files are kept in `~/db-backup/files` on the server and deleted after 14 
 ```
 scp -i <key file> <user>@<server>:db-backup/files/<file name> .
 ```
+If your computer runs Linux, it can also copy the files on a schedule. Choose this during setup, or ask for it later. Copying happens only while your computer is on; files it missed are copied the next time, as long as they are still on the server. On Windows and macOS, ask Claude to download a file whenever you need one.
 
 ## How the password is stored
 The password is stored in plain text in a `.pgpass` file, the standard PostgreSQL method. Its permissions are 600, so other regular accounts on the server cannot read it, but programs running under the same account and server administrators can. Encrypting it would not change this: for backups to run unattended, the decryption key would have to be on the same server.
@@ -89,7 +92,7 @@ The password is stored in plain text in a `.pgpass` file, the standard PostgreSQ
 
 ## What it accesses
 - **Your database**: `pg_dump` reads the database being backed up. Restores write only to a new database. If you create the restore account, one account is added to the PostgreSQL server.
-- **Your files**: It writes to `~/db-backup` and adds a line to your crontab. With your agreement, it copies the database password from your `.env` into `.pgpass`.
+- **Your files**: It writes to `~/db-backup` and adds a line to the crontab on the server. If you choose regular copies, it does the same on your computer. With your agreement, it copies the database password from your `.env` into `.pgpass`.
 - **The network**: It connects only to your database, to your server over SSH, and to the place you set in `COPY_TO`. Nothing is sent to BG Programming, and there is no usage tracking.
 - **Claude**: Claude sees the output of the commands it runs, such as database names, table names and row counts. The skill tells Claude not to print passwords or `.env` values.
 
@@ -98,7 +101,7 @@ Messages are printed in the language you chose. To change it, set `MSG_LANG` in 
 
 - `backup.sh`: Saves the database to a dated file and deletes backup files past the retention period.
 - `restore.sh`: Restores a backup file into a new database with the same encoding and locale as the original. The service account becomes the owner, so your service can connect and use it right away. It never restores into an existing database. When it finishes, it compares the row count of each table with the original as it is now.
-- `pull.sh` (optional, only if your computer runs Linux): Regularly copies backup files from the server to your computer. It does not overwrite files it already has, and it reports a failure if backups on the server seem to have stopped.
+- `pull.sh` (optional, only if your computer runs Linux): Runs on your computer, not on the server. Copies backup files from the server to your computer. It does not overwrite files it already has, and it reports a failure if backups on the server seem to have stopped.
 - `set-password.sh`: Saves a password to `~/db-backup/conf/.pgpass` after connecting with it successfully. It takes the password from a password variable or `DATABASE_URL` in `.env`, or you type it in. The password is never shown on screen.
 - `create-restore-user.sh`: Creates a database account used only for restoring. The account can create new databases and make the service account the owner of a restored database. You run it once in a terminal (needs sudo).
 
@@ -157,6 +160,7 @@ Claude 가 진행하면서 아래를 물어봅니다. 미리 알아 두면 빨�
 | 백업할 데이터베이스 | `shop` (운영용) |
 | 백업 주기와 시각 | 매일 새벽 4시, 일 · 목 새벽 4시 |
 | 보관 기간 | 14일 |
+| 백업 파일을 내 컴퓨터에도 주기적으로 복사할지(데이터베이스가 다른 서버에 있고 내 컴퓨터가 Linux 일 때) | 예, 매일 오전 10시 |
 
 비밀번호와 키 파일의 내용은 채팅에 적지 마세요. 비밀번호는 서버의 `.env` 에서 옮기거나, 별도 터미널에서 직접 입력합니다.
 
@@ -171,6 +175,7 @@ Claude 가 진행하면서 아래를 물어봅니다. 미리 알아 두면 빨�
 | 지금 한 번 백업하기 | "지금 백업해 줘." |
 | 주기 바꾸기 | "백업을 일요일과 목요일에만 해 줘." |
 | 파일 내려받기 | "최근 백업 파일을 내 컴퓨터로 내려받아 줘." |
+| 내 컴퓨터로 주기적으로 복사하기(Linux 만) | "백업 파일을 매일 내 컴퓨터로 복사해 줘." |
 
 ### 3. 데이터를 되살려야 할 때
 ```
@@ -204,6 +209,7 @@ Claude 가 진행하면서 아래를 물어봅니다. 미리 알아 두면 빨�
 ```
 scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 ```
+내 컴퓨터가 Linux 면 정한 시각마다 자동으로 복사할 수도 있습니다. 처음 설정할 때 고르거나 나중에 요청하면 됩니다. 내 컴퓨터가 켜져 있을 때만 복사하고, 꺼져 있어서 놓친 파일은 서버에 남아 있으면 다음에 가져옵니다. 윈도우와 맥에서는 필요할 때마다 Claude 에게 내려받아 달라고 하세요.
 
 ## 비밀번호 보관
 비밀번호는 PostgreSQL 의 표준 방식인 `.pgpass` 파일에 평문으로 저장합니다. 권한이 600 이라 서버의 다른 일반 계정은 읽지 못하지만, 같은 계정으로 실행되는 프로그램과 서버 관리자는 읽을 수 있습니다. 새벽에 혼자 실행되려면 푸는 열쇠도 같은 서버에 있어야 해서, 암호화해도 이 점은 달라지지 않습니다.
@@ -211,7 +217,7 @@ scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 
 ## 접근하는 것
 - **데이터베이스** : `pg_dump` 로 백업할 데이터베이스를 읽습니다. 복구는 새 데이터베이스에만 씁니다. 복구용 계정을 만들면 PostgreSQL 서버에 계정이 하나 늘어납니다.
-- **파일** : `~/db-backup` 에 파일을 만들고 crontab 에 한 줄을 더합니다. 동의하면 `.env` 의 데이터베이스 비밀번호를 `.pgpass` 로 옮겨 적습니다.
+- **파일** : 서버의 `~/db-backup` 에 파일을 만들고 crontab 에 한 줄을 더합니다. 주기적인 복사를 고르면 내 컴퓨터에도 똑같이 합니다. 동의하면 `.env` 의 데이터베이스 비밀번호를 `.pgpass` 로 옮겨 적습니다.
 - **네트워크** : 내 데이터베이스, SSH 로 접속하는 내 서버, `COPY_TO` 에 적은 곳에만 접속합니다. BG Programming 으로 보내는 것은 없고, 사용 기록도 모으지 않습니다.
 - **Claude** : Claude 는 실행한 명령의 결과(데이터베이스 이름, 테이블 이름, 행 수 등)를 봅니다. 비밀번호와 `.env` 의 값은 출력하지 않도록 스킬에 적어 두었습니다.
 
@@ -220,7 +226,7 @@ scp -i <키 파일> <사용자>@<서버>:db-backup/files/<파일 이름> .
 
 - `backup.sh` : 데이터베이스를 읽어 날짜별 파일로 저장하고, 보관 기간이 지난 백업 파일을 지웁니다.
 - `restore.sh` : 백업 파일을 원본과 같은 인코딩 · 로캘의 새 데이터베이스에 복구합니다. 소유자는 서비스 계정이 되어 서비스가 그대로 접속해 쓸 수 있습니다. 이미 있는 데이터베이스에는 복구하지 않습니다. 끝나면 테이블별 데이터 수를 지금의 원본과 비교해 보여 줍니다.
-- `pull.sh` (선택, 내 컴퓨터가 Linux 일 때만) : 서버의 백업 파일을 정기적으로 내 컴퓨터에 가져와 따로 보관합니다. 이미 가져온 파일은 덮어쓰지 않고, 서버의 백업이 멈춘 것 같으면 실패로 알립니다.
+- `pull.sh` (선택, 내 컴퓨터가 Linux 일 때만) : 서버가 아니라 내 컴퓨터에서 실행합니다. 서버의 백업 파일을 가져와 따로 보관합니다. 이미 가져온 파일은 덮어쓰지 않고, 서버의 백업이 멈춘 것 같으면 실패로 알립니다.
 - `set-password.sh` : 접속에 성공한 비밀번호를 `~/db-backup/conf/.pgpass` 에 저장합니다. `.env` 의 비밀번호 변수나 `DATABASE_URL` 에서 옮기거나 직접 입력합니다. 비밀번호는 화면에 나오지 않습니다.
 - `create-restore-user.sh` : 복구할 때만 쓰는 데이터베이스 계정을 만듭니다. 새 데이터베이스를 만들 권한과, 복구한 데이터베이스의 소유자를 서비스 계정으로 만들 권한을 줍니다. 사용자가 터미널에서 한 번 실행합니다(sudo 필요).
 
